@@ -103,14 +103,6 @@ public class LaunchActivity extends AppCompatActivity {
                     if (!Alarm.isPlaying()) {
                         m = MediaPlayer.create(LaunchActivity.this, R.raw.tone);
 
-                        m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                            @Override
-                            public void onPrepared(MediaPlayer mp) {
-                                mp.start();
-                                status.setText(R.string.connecting);
-                            }
-                        });
-
                         m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                             @Override
                             public void onCompletion(MediaPlayer mp) {
@@ -119,14 +111,17 @@ public class LaunchActivity extends AppCompatActivity {
                                 startActivity(intent);
                             }
                         });
+                        /* MediaPlayer.create() returns an already-prepared player */
+                        status.setText(R.string.connecting);
+                        m.start();
                     } else {
                         Alarm.cancel(LaunchActivity.this);
                         win.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);
                         win.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    setShowWhenLocked(false);
-                    setTurnScreenOn(false);
-                }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            setShowWhenLocked(false);
+                            setTurnScreenOn(false);
+                        }
 
                         Intent intent = new Intent(LaunchActivity.this, MainActivity.class);
                         startActivity(intent);

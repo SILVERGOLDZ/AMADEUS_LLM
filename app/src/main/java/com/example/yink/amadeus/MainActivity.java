@@ -122,8 +122,7 @@ public class MainActivity extends AppCompatActivity {
         super.onDestroy();
         if (sr != null)
             sr.destroy();
-        if (Amadeus.m != null)
-            Amadeus.m.release();
+        Amadeus.releasePlayer();
     }
 
     @Override

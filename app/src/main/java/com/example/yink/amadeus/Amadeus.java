@@ -1,5 +1,6 @@
 package com.example.yink.amadeus;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
@@ -14,6 +15,7 @@ import android.media.audiofx.Visualizer;
 import android.net.Uri;
 import android.preference.PreferenceManager;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import android.util.Log;
 import android.widget.ImageView;
 import android.widget.TextView;
@@ -118,45 +120,46 @@ class Amadeus {
         ));
     }
 
+    private static Visualizer visualizer;
+
     static void speak(VoiceLine line, final Activity activity) {
-        final AnimationDrawable animation;
         final TextView subtitles = (TextView) activity.findViewById(R.id.textView_subtitles);
         final ImageView kurisu = (ImageView) activity.findViewById(R.id.imageView_kurisu);
         SharedPreferences settings = PreferenceManager.getDefaultSharedPreferences(activity);
 
         try {
-            m = MediaPlayer.create(activity, line.getId());
-            final Visualizer v = new Visualizer(m.getAudioSessionId());
+            /* Stop whatever is currently playing */
+            releasePlayer();
 
-            if (settings.getBoolean("show_subtitles", false)) {
-                subtitles.setText(line.getSubtitle());
-            }
-
+            final AnimationDrawable animation;
             Resources res = activity.getResources();
             animation = (AnimationDrawable) Drawable.createFromXml(res, res.getXml(line.getMood()));
 
-            if (m.isPlaying()) {
-                m.stop();
-                m.release();
-                v.setEnabled(false);
-                m = new MediaPlayer();
+            final MediaPlayer player = MediaPlayer.create(activity, line.getId());
+            if (player == null) {
+                Log.e(TAG, "Unable to create MediaPlayer for line " + line.getId());
+                return;
+            }
+            m = player;
+
+            if (settings.getBoolean("show_subtitles", false) && subtitles != null) {
+                subtitles.setText(line.getSubtitle());
             }
 
-            m.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                @Override
-                public void onPrepared(MediaPlayer mp) {
-                    isSpeaking = true;
-                    mp.start();
-                    v.setEnabled(true);
-                }
-            });
+            /* Lip-sync needs RECORD_AUDIO; voice still plays if it is unavailable */
+            final Visualizer v = createVisualizer(player, kurisu, animation, activity);
 
-            m.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+            player.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override
                 public void onCompletion(MediaPlayer mp) {
                     isSpeaking = false;
+                    if (v != null) {
+                        v.setEnabled(false);
+                        v.release();
+                        if (visualizer == v) visualizer = null;
+                    }
                     mp.release();
-                    v.setEnabled(false);
+                    if (m == mp) m = null;
 
                     activity.runOnUiThread(new Runnable() {
                         @Override
@@ -167,7 +170,26 @@ class Amadeus {
                 }
             });
 
+            /* MediaPlayer.create() already prepared the player, so start it directly */
+            isSpeaking = true;
+            player.start();
+            if (v != null) {
+                v.setEnabled(true);
+            }
+        } catch (Exception e) {
+            isSpeaking = false;
+            Log.e(TAG, "speak failed", e);
+        }
+    }
 
+    private static Visualizer createVisualizer(MediaPlayer player, final ImageView kurisu,
+                                               final AnimationDrawable animation, final Activity activity) {
+        if (ContextCompat.checkSelfPermission(activity, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
+        try {
+            Visualizer v = new Visualizer(player.getAudioSessionId());
             v.setEnabled(false);
             v.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
             v.setDataCaptureListener(
@@ -194,9 +216,31 @@ class Amadeus {
                         }
                         public void onFftDataCapture(Visualizer visualizer, byte[] bytes, int samplingRate) { }
                     }, Visualizer.getMaxCaptureRate() / 2, true, false);
+            visualizer = v;
+            return v;
         } catch (Exception e) {
-            e.printStackTrace();
+            Log.w(TAG, "Visualizer unavailable, lip-sync disabled", e);
+            return null;
         }
+    }
+
+    /** Stops and releases the current voice line and its visualizer. */
+    static void releasePlayer() {
+        if (visualizer != null) {
+            try {
+                visualizer.setEnabled(false);
+                visualizer.release();
+            } catch (Exception ignored) { }
+            visualizer = null;
+        }
+        if (m != null) {
+            try {
+                m.stop();
+            } catch (IllegalStateException ignored) { }
+            m.release();
+            m = null;
+        }
+        isSpeaking = false;
     }
 
     static void responseToInput(String input, Context context, Activity activity) {
