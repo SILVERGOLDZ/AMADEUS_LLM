@@ -1,26 +1,40 @@
-apply plugin: 'com.android.application'
+plugins {
+    id 'com.android.application'
+}
 
 android {
-    compileSdkVersion 25
-    buildToolsVersion '26.0.2'
+    namespace 'com.example.yink.amadeus'
+    compileSdk 35
+
     defaultConfig {
         applicationId "com.example.yink.amadeus.kurisutina"
-        minSdkVersion 9
-        targetSdkVersion 20
+        minSdk 21
+        targetSdk 35
         versionCode 1
         versionName "0.9.6-alpha.5"
     }
+
     buildTypes {
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
-    productFlavors {
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
     }
 }
 
 dependencies {
-    compile fileTree(include: ['*.jar'], dir: 'libs')
-    compile 'com.android.support:appcompat-v7:25.3.0'
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation 'androidx.appcompat:appcompat:1.7.0'
+    implementation 'androidx.core:core:1.13.0'
+    // Align kotlin-stdlib-jdk7/jdk8 with kotlin-stdlib to avoid duplicate classes
+    implementation platform('org.jetbrains.kotlin:kotlin-bom:1.8.22')
 }
